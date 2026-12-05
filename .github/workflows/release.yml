@@ -1,0 +1,153 @@
+name: Release APK
+
+# 推一个 v* 标签就发版：
+#   git tag -a v1.4.0 -m "• 支持应用内下载"
+#   git push origin v1.4.0
+# 工作流会自动构建、生成 update.json、建 Release，并把 APK 和清单一起挂上去。
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  # 低于此 versionCode 的客户端会被提示“版本过旧”，按需修改
+  MIN_SUPPORTED_VERSION_CODE: "1"
+  # 下载失败时浏览器打开的备用地址，按需换成自己的蓝奏云分享页
+  FALLBACK_URL: "https://www.lanzou.com/"
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install SDK packages
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+
+      - name: Read version from gradle
+        id: ver
+        run: |
+          VC=$(sed -n 's/^[[:space:]]*versionCode[[:space:]]*=[[:space:]]*\([0-9]\+\).*/\1/p' app/build.gradle.kts | head -n1)
+          VN=$(sed -n 's/^[[:space:]]*versionName[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' app/build.gradle.kts | head -n1)
+          if [ -z "$VC" ] || [ -z "$VN" ]; then
+            echo "没能从 app/build.gradle.kts 读到 versionCode / versionName" >&2
+            exit 1
+          fi
+          echo "versionCode=$VC" >> "$GITHUB_OUTPUT"
+          echo "versionName=$VN" >> "$GITHUB_OUTPUT"
+          echo "读到版本 $VN ($VC)"
+
+      - name: Validate tag matches versionName
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          EXPECTED="v${{ steps.ver.outputs.versionName }}"
+          if [ "$GITHUB_REF_NAME" != "$EXPECTED" ]; then
+            echo "标签 $GITHUB_REF_NAME 与 versionName ${{ steps.ver.outputs.versionName }} 不一致，应为 $EXPECTED" >&2
+            echo "请先修改 app/build.gradle.kts 的 versionCode / versionName，再打匹配的标签。" >&2
+            exit 1
+          fi
+
+      - name: Decode signing keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+            echo "RELEASE_KEYSTORE_PATH=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
+            echo "已载入正式签名证书"
+          else
+            echo "::warning::未配置 RELEASE_KEYSTORE_BASE64，本次产物使用 debug 签名，无法覆盖安装已有的正式包"
+          fi
+
+      - name: Build release APK
+        env:
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          chmod +x ./gradlew
+          ./gradlew :app:assembleRelease --no-daemon --stacktrace
+
+      - name: Prepare assets
+        id: assets
+        run: |
+          mkdir -p dist
+          APK=$(ls app/build/outputs/apk/release/*.apk 2>/dev/null | head -n1)
+          if [ -z "$APK" ]; then
+            echo "没有找到构建产物" >&2
+            exit 1
+          fi
+          NAME="app-update-skeleton-${{ steps.ver.outputs.versionName }}.apk"
+          cp "$APK" "dist/$NAME"
+          SHA=$(sha256sum "dist/$NAME" | cut -d' ' -f1)
+          echo "apkName=$NAME" >> "$GITHUB_OUTPUT"
+          echo "sha256=$SHA" >> "$GITHUB_OUTPUT"
+          echo "产物 $NAME"
+          echo "SHA-256 $SHA"
+
+      - name: Prepare release notes
+        run: |
+          mkdir -p dist
+          if [ -f release-notes.md ]; then
+            cp release-notes.md dist/release-notes.md
+          elif [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            git tag -l --format='%(contents)' "${GITHUB_REF_NAME}" > dist/release-notes.md || true
+          fi
+          if [ ! -s dist/release-notes.md ]; then
+            echo "版本 ${{ steps.ver.outputs.versionName }}" > dist/release-notes.md
+          fi
+          echo "--- 更新说明 ---"
+          cat dist/release-notes.md
+
+      - name: Write update.json
+        env:
+          VERSION_CODE: ${{ steps.ver.outputs.versionCode }}
+          VERSION_NAME: ${{ steps.ver.outputs.versionName }}
+          APK_NAME: ${{ steps.assets.outputs.apkName }}
+          SHA256: ${{ steps.assets.outputs.sha256 }}
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || format('v{0}', steps.ver.outputs.versionName) }}
+        run: python3 scripts/generate_update_manifest.py
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || format('v{0}', steps.ver.outputs.versionName) }}
+          name: v${{ steps.ver.outputs.versionName }}
+          body_path: dist/release-notes.md
+          draft: false
+          prerelease: false
+          make_latest: true
+          files: |
+            dist/*.apk
+            dist/update.json
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ steps.ver.outputs.versionName }}
+          path: dist/
+          retention-days: 7

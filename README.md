@@ -62,7 +62,9 @@ app-update-skeleton/
 │       │       └── UrlOpener.kt           # 浏览器下载备用入口
 │       ├── res/xml/file_paths.xml
 │       └── res/
-├── docs/update.json                       # 远程清单示例
+├── .github/workflows/release.yml          # 打标签自动发版
+├── scripts/generate_update_manifest.py    # 生成 update.json
+├── docs/update.json                       # 清单格式示例（非线上数据源）
 ├── gradle/libs.versions.toml
 └── README.md
 ```
@@ -71,17 +73,20 @@ app-update-skeleton/
 
 ### 1. 清单地址
 
-编辑：
+清单默认就放在本仓库的 Release 里，代码里已经配好：
 
 `app/src/main/java/com/example/appupdate/data/UpdateConfig.kt`
 
 ```kotlin
 object UpdateConfig {
-    const val MANIFEST_URL = "https://你的域名/路径/update.json"
+    const val MANIFEST_URL =
+        "https://github.com/mikasanyo/app/releases/latest/download/update.json"
 }
 ```
 
-清单必须是 HTTPS，并禁止重定向到 HTTP。
+`releases/latest/download/` 是 GitHub 提供的固定地址，永远指向最新一个正式 Release，所以**这个常量不随版本变化**，换账号或换仓库时改一次就行。清单必须是 HTTPS，重定向后也必须仍是 HTTPS。
+
+如果你想改用对象存储或自有域名托管清单，把这里换成对应地址即可，其余逻辑不用动。
 
 ### 2. 清单字段
 
@@ -100,30 +105,80 @@ object UpdateConfig {
   "latestVersionCode": 4,
   "latestVersionName": "1.3.0",
   "minSupportedVersionCode": 1,
-  "downloadUrl": "https://mikasanyo.github.io/app/app-update-skeleton-1.3.0-debug.apk",
+  "downloadUrl": "https://github.com/mikasanyo/app/releases/download/v1.3.0/app-update-skeleton-1.3.0.apk",
   "fallbackUrl": "https://www.lanzou.com/",
   "sha256": "3805d262f285abcad586eb4e6359536d0fb7aef2d6ec66c7a5c374df68255024",
   "releaseNotes": "• 支持应用内下载\n• 下载失败可打开蓝奏云"
 }
 ```
 
-`fallbackUrl` 可以改成自己的蓝奏云分享链接；当前示例是蓝奏云首页。`sha256` 在重新构建 APK 后必须同步更新，否则应用会判定安装包校验失败。
+仓库里的 `docs/update.json` 只是**格式示例**，App 并不会去读它；线上真正生效的是 Release 里那份由工作流生成的 `update.json`。`fallbackUrl` 换成自己的蓝奏云分享页即可。`sha256` 在重新构建 APK 后必须同步更新，否则应用会判定安装包校验失败——用工作流发版可以避免这个坑。
 
 ### 3. 发布新版本时
 
-1. 修改 `app/build.gradle.kts`：
-   ```kotlin
-   versionCode = 5
-   versionName = "1.4.0"
-   ```
-2. 使用同一个签名证书构建 APK。
-3. 上传 APK，计算 SHA-256 并更新清单中的 `latestVersionCode`、`downloadUrl`、`sha256`。
+已配置好 GitHub Actions，标准流程只有三步：
 
-Windows 计算哈希：
+1. 改 `app/build.gradle.kts` 里的 `versionCode` 和 `versionName`，提交并推送。
+2. 打一个和 `versionName` 一致的标签：
+   ```bash
+   git tag -a v1.4.0 -m "• 支持应用内下载"
+   git push origin v1.4.0
+   ```
+3. 等 Actions 跑完。它会：
+   - 校验标签和 `versionName` 是否一致（不一致直接失败）；
+   - `assembleRelease` 构建 APK；
+   - 计算 SHA-256；
+   - 生成 `update.json`，`downloadUrl` 指向本次 Release 的 APK；
+   - 建 Release 并上传 APK + `update.json` 两个文件。
+
+更新说明取 `release-notes.md`（仓库根目录，可选）或标签注释，都没有时用「版本 x.y.z」。
+
+**签名配置（必须做，否则覆盖安装会失败）**
+
+在仓库 Settings → Secrets and variables → Actions 里加四个 secret：
+
+| Secret | 内容 |
+| --- | --- |
+| `RELEASE_KEYSTORE_BASE64` | keystore 文件的 base64（`base64 -w0 release.jks`） |
+| `RELEASE_KEYSTORE_PASSWORD` | keystore 密码 |
+| `RELEASE_KEY_ALIAS` | 别名 |
+| `RELEASE_KEY_PASSWORD` | key 密码 |
+
+没配这些 secret 时工作流仍能跑，但会退回 debug 签名，产物**无法覆盖安装**已有的正式包，只能手动卸载重装。
+
+本地构建也可以放一个 `keystore.properties`（已加入 `.gitignore`）：
+
+```properties
+storeFile=release.jks
+storePassword=***
+keyAlias=release
+keyPassword=***
+```
+
+**手动发版**（不用 Actions 时）
+
+构建 APK 后，在 GitHub 页面上新建 Release、上传 APK，再把 `update.json` 作为第二个附件传上去即可，`downloadUrl` 写成 Release 的下载地址。Windows 算哈希：
 
 ```powershell
 Get-FileHash .\app-release.apk -Algorithm SHA256
 ```
+
+## 分发方式
+
+**一个仓库就够，不需要拆两个。** 源码放仓库，APK 和 `update.json` 放 Release，各归其位。
+
+为什么不把 APK 提交进仓库（包括用 GitHub Pages 托管）：
+
+- APK 一旦 commit，即使之后删除也永久留在 Git 历史里，仓库越滚越大，clone 越来越慢；Git 对单文件超过 100 MB 直接拒绝。
+- Pages 站点有 1 GB 总量和每月约 100 GB 带宽的软限制，且 CDN 缓存约 10 分钟，发版后清单可能延迟。
+- APK 属于构建产物，本来就不该进版本控制，`.gitignore` 里的 `*.apk` 就是这个意思。
+
+为什么用 Releases 而不是 Packages：
+
+- Releases 面向「给人下载的成品文件」，任意文件类型、单文件上限 2 GiB、公开仓库下载流量不计费，还有更新说明和版本页。
+- Packages 面向包管理器消费的依赖（npm / Maven / NuGet / Gradle / Docker 等），APK 不是任何一种包格式；而且 Packages 的读取通常要求认证，App 里匿名下载走不通。
+
+一点现实提醒：GitHub 的 Release 下载在国内经常很慢甚至失败，所以 `fallbackUrl` 指向蓝奏云不是可选项。稳妥做法是主源用蓝奏云、Release 当镜像，或者反过来。
 
 ## 安装与签名
 
