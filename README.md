@@ -64,7 +64,8 @@ app-update-skeleton/
 │       └── res/
 ├── .github/workflows/release.yml          # 打标签自动发版
 ├── scripts/generate_update_manifest.py    # 生成 update.json
-├── docs/update.json                       # 清单格式示例（非线上数据源）
+├── release-notes.md                       # 更新说明，发版前改这里
+├── gradle.properties                      # AndroidX / Gradle 开关
 ├── gradle/libs.versions.toml
 └── README.md
 ```
@@ -102,17 +103,17 @@ object UpdateConfig {
 
 ```json
 {
-  "latestVersionCode": 4,
-  "latestVersionName": "1.3.0",
+  "latestVersionCode": 1,
+  "latestVersionName": "1.0.0",
   "minSupportedVersionCode": 1,
-  "downloadUrl": "https://github.com/mikasanyo/app/releases/download/v1.3.0/app-update-skeleton-1.3.0.apk",
+  "downloadUrl": "https://github.com/mikasanyo/app/releases/download/v1.0.0/app-update-skeleton-1.0.0.apk",
   "fallbackUrl": "https://www.lanzou.com/",
   "sha256": "3805d262f285abcad586eb4e6359536d0fb7aef2d6ec66c7a5c374df68255024",
   "releaseNotes": "• 支持应用内下载\n• 下载失败可打开蓝奏云"
 }
 ```
 
-仓库里的 `docs/update.json` 只是**格式示例**，App 并不会去读它；线上真正生效的是 Release 里那份由工作流生成的 `update.json`。`fallbackUrl` 换成自己的蓝奏云分享页即可。`sha256` 在重新构建 APK 后必须同步更新，否则应用会判定安装包校验失败——用工作流发版可以避免这个坑。
+线上生效的清单由工作流生成并挂到 Release 上，仓库里不保存清单副本，避免和实际发布内容不一致。`fallbackUrl` 换成自己的蓝奏云分享页即可。`sha256` 由工作流自动计算，不需要手动维护。
 
 ### 3. 发布新版本时
 

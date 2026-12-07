@@ -1,10 +1,8 @@
 *.iml
 .gradle/
-.gradle-home/
 .kotlin/
 .idea/
 build/
-captures/
 local.properties
 .DS_Store
 *.apk
