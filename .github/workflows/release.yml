@@ -114,10 +114,15 @@ jobs:
       - name: Prepare release notes
         run: |
           mkdir -p dist
+          # 优先级：仓库根目录 release-notes.md > 附注标签的消息 > 通用兜底
           if [ -f release-notes.md ]; then
             cp release-notes.md dist/release-notes.md
-          elif [ "${GITHUB_REF_TYPE}" = "tag" ]; then
-            git tag -l --format='%(contents)' "${GITHUB_REF_NAME}" > dist/release-notes.md || true
+          else
+            git fetch --force --tags origin > /dev/null 2>&1 || true
+            TYPE=$(git cat-file -t "refs/tags/${GITHUB_REF_NAME}" 2>/dev/null || echo none)
+            if [ "$TYPE" = "tag" ]; then
+              git tag -l --format='%(contents)' "${GITHUB_REF_NAME}" > dist/release-notes.md || true
+            fi
           fi
           if [ ! -s dist/release-notes.md ]; then
             echo "版本 ${{ steps.ver.outputs.versionName }}" > dist/release-notes.md
