@@ -40,11 +40,15 @@ jobs:
           java-version: "17"
           cache: gradle
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install SDK packages
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+      # GitHub 的 ubuntu-latest 运行器自带 Android SDK（ANDROID_HOME 已设好），
+      # 只需要补齐本项目要求的 platform 和 build-tools，不再额外安装一套 SDK。
+      - name: Install Android SDK packages
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          SDKMANAGER=$(command -v sdkmanager || echo "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager")
+          yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+          echo "已安装的 build-tools:"; ls "$ANDROID_HOME/build-tools"
 
       - name: Read version from gradle
         id: ver
