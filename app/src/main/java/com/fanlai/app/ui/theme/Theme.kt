@@ -1,4 +1,4 @@
-package com.example.appupdate.ui.theme
+package com.fanlai.app.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme

@@ -1,4 +1,4 @@
-package com.example.appupdate.data
+package com.fanlai.app.data
 
 import android.content.Context
 import android.net.Uri
@@ -67,7 +67,7 @@ class UpdateChecker(
             instanceFollowRedirects = true
             setRequestProperty("Accept", "application/json")
             setRequestProperty("Cache-Control", "no-cache")
-            setRequestProperty("User-Agent", "AppUpdateSkeleton/1.0")
+            setRequestProperty("User-Agent", "Fanlai/1.0")
         }
 
         try {

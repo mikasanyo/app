@@ -1,4 +1,4 @@
-package com.example.appupdate.ui
+package com.fanlai.app.ui
 
 import android.widget.Toast
 import androidx.compose.foundation.background
@@ -48,11 +48,11 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.example.appupdate.R
-import com.example.appupdate.data.AvailableUpdate
-import com.example.appupdate.ui.theme.AppUpdateTheme
-import com.example.appupdate.util.ApkInstaller
-import com.example.appupdate.util.UrlOpener
+import com.fanlai.app.R
+import com.fanlai.app.data.AvailableUpdate
+import com.fanlai.app.ui.theme.AppUpdateTheme
+import com.fanlai.app.util.ApkInstaller
+import com.fanlai.app.util.UrlOpener
 import java.util.Locale
 
 @Composable

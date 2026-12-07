@@ -20,5 +20,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "AppUpdateSkeleton"
+rootProject.name = "Fanlai"
 include(":app")

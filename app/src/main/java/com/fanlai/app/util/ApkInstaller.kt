@@ -1,4 +1,4 @@
-package com.example.appupdate.util
+package com.fanlai.app.util
 
 import android.content.ActivityNotFoundException
 import android.content.ClipData

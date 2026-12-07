@@ -1,4 +1,4 @@
-package com.example.appupdate.data
+package com.fanlai.app.data
 
 /**
  * 更新清单的 HTTPS 地址。

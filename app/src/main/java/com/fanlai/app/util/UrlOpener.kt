@@ -1,4 +1,4 @@
-package com.example.appupdate.util
+package com.fanlai.app.util
 
 import android.app.Activity
 import android.content.ActivityNotFoundException

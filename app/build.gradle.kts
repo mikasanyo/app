@@ -24,11 +24,11 @@ val releaseKeystorePath = signingValue("RELEASE_KEYSTORE_PATH", "storeFile")
     ?.takeIf { it.exists() }
 
 android {
-    namespace = "com.example.appupdate"
+    namespace = "com.fanlai.app"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.example.appupdate"
+        applicationId = "com.fanlai.app"
         minSdk = 24
         targetSdk = 35
         versionCode = 1

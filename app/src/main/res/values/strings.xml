@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">应用更新</string>
-    <string name="home_title">应用更新检查</string>
+    <string name="app_name">饭来</string>
+    <string name="home_title">饭来</string>
     <string name="home_description">启动时自动检查版本。发现更新后，可直接在应用内下载安装；也可以稍后手动检查。</string>
     <string name="current_version">当前版本 %1$s</string>
     <string name="check_update">检查更新</string>

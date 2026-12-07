@@ -1,4 +1,4 @@
-package com.example.appupdate.data
+package com.fanlai.app.data
 
 import android.content.Context
 import java.io.File
@@ -44,7 +44,7 @@ class UpdateDownloader(context: Context) {
             instanceFollowRedirects = true
             setRequestProperty("Accept", "application/vnd.android.package-archive")
             setRequestProperty("Cache-Control", "no-cache")
-            setRequestProperty("User-Agent", "AppUpdateSkeleton/1.0")
+            setRequestProperty("User-Agent", "Fanlai/1.0")
         }
 
         try {

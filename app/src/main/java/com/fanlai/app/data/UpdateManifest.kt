@@ -1,4 +1,4 @@
-package com.example.appupdate.data
+package com.fanlai.app.data
 
 data class AvailableUpdate(
     val latestVersionCode: Long,

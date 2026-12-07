@@ -1,15 +1,15 @@
-package com.example.appupdate.ui
+package com.fanlai.app.ui
 
 import android.app.Application
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.appupdate.R
-import com.example.appupdate.data.AvailableUpdate
-import com.example.appupdate.data.UpdateCheckResult
-import com.example.appupdate.data.UpdateChecker
-import com.example.appupdate.data.UpdateDownloader
-import com.example.appupdate.data.UpdatePreferences
+import com.fanlai.app.R
+import com.fanlai.app.data.AvailableUpdate
+import com.fanlai.app.data.UpdateCheckResult
+import com.fanlai.app.data.UpdateChecker
+import com.fanlai.app.data.UpdateDownloader
+import com.fanlai.app.data.UpdatePreferences
 import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job

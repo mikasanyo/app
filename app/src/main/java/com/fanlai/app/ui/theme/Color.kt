@@ -1,4 +1,4 @@
-package com.example.appupdate.ui.theme
+package com.fanlai.app.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
